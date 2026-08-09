@@ -1,6 +1,5 @@
 import { InfluenceRollDialog } from "../applications/influence-roll-dialog.mjs";
 import { DiceFormater } from "../utlis/dice-formater.mjs";
-import { ActorToSVG } from "../utlis/actor-to-svg.mjs";
 import { SocketEvents } from "../networking/socket-events.mjs";
 import { HauntedToken } from "../placeables/HauntedToken.mjs";
 import { UserUtils } from "../utlis/user-utils.mjs";
@@ -98,6 +97,7 @@ export class HauntedActor extends Actor {
         mode: CONST.TOKEN_TURN_MARKER_MODES.DISABLED,
       },
       texture: {
+        src: HauntedToken.CARD_TEXTURE,
         fit: "fill",
       },
     };
@@ -365,31 +365,6 @@ export class HauntedActor extends Actor {
     }
   }
 
-  async updateToken() {
-    const svgFile = ActorToSVG.createSVG(this);
-    await ActorToSVG.uploadFile(svgFile);
-    HauntedToken.redrawToken(this.id);
-    SocketEvents.refreshToken(this.id);
-  }
-
-  //This might form the basis of some other approach to token rendering.
-  renderToken() {
-    const app = new PIXI.Application({
-      background: "ffffff",
-      width: 500,
-      height: 300,
-    });
-    app.stop();
-    const text = new PIXI.Text("This is a PixiJS text");
-
-    app.stage.addChild(text);
-    //app.render();
-
-    const texture = app.renderer.generateTexture(app.stage);
-    texture.baseTexture.resource = { source: null };
-    return texture;
-  }
-
   static async ShowCreationError(error) {
     DialogV2.prompt({
       content: game.i18n.localize(error),
@@ -416,28 +391,21 @@ Hooks.on("preCreateActor", (actor, data, options, userId) => {
   }
 });
 
-Hooks.on("createActor", (document, options, userID) => {
-  if (UserUtils.isSourceOfTruth()) {
-    document.update({
-      "prototypeToken.texture.src": ActorToSVG.getFullPath(document),
-    });
-  }
+Hooks.on("createActor", (actor, options, userID) => {
+  HauntedToken.placeToken(actor.id);
 });
 
 Hooks.on("preUpdateActor", (document, changes, options, userID) => {});
 
+// Every client holds the actor data, so each redraws its own copy of the card.
 Hooks.on("updateActor", (actor, changes, options, userID) => {
-  if (UserUtils.isSourceOfTruth()) actor.updateToken();
+  HauntedToken.refreshCard(actor);
 });
 
 Hooks.on("deleteActor", (actor, options, userID) => {
   if (UserUtils.isSourceOfTruth()) {
-    //Remove Token From Scene
     const scene = SocialDiagram.instance;
-    const token = scene.tokens.find((token) => token.actorId === actor._id);
-    if (token) scene.deleteEmbeddedDocuments("Token", [token._id]);
-
-    //Delete File
-    const src = actor.prototypeToken.texture.scr;
+    const token = scene?.tokens.find((token) => token.actorId === actor.id);
+    if (token) scene.deleteEmbeddedDocuments("Token", [token.id]);
   }
 });

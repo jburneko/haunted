@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap');
+/* "Permanent Marker" is registered in CONFIG.fontDefinitions (module/haunted.mjs),
+   which adds it to document.fonts for both canvas and DOM use. */
 
 @font-face {
   font-family: "DPoly-Ten-Sider";

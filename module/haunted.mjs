@@ -4,7 +4,6 @@ import { GhostSheet } from "./sheets/ghost-sheet.mjs";
 import { SupportSheet } from "./sheets/support-sheet.mjs";
 import { configureHandlebars, preloadTemplates } from "./utlis/handlebars.js";
 import { HauntedToken } from "./placeables/HauntedToken.mjs";
-import { ActorToSVG } from "./utlis/actor-to-svg.mjs";
 import { SocketHandler } from "./networking/socket-handler.mjs";
 import { SceneLoader } from "./utlis/scene-loader.mjs";
 import { HauntedConflict } from "./documents/haunted-conflict.mjs";
@@ -76,7 +75,13 @@ Hooks.once("init", () => {
     makeDefault: true,
   });
 
-  ActorToSVG.createPath();
+  // Registered so the canvas can render index card text, not just the DOM.
+  CONFIG.fontDefinitions[HauntedToken.CARD_FONT] = {
+    editor: false,
+    fonts: [
+      { urls: ["systems/haunted/assets/fonts/PermanentMarker-Regular.ttf"] },
+    ],
+  };
 
   preloadTemplates();
   configureHandlebars();

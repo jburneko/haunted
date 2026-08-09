@@ -4,14 +4,6 @@ export class SocketEvents {
         game.socket.emit('system.haunted', eventData);
     }
 
-    static refreshToken(actorId) {
-        const eventData = {
-            event_id : `SOCKETEVENT.refreshToken`,
-            data: actorId
-        };
-        SocketEvents.send(eventData);
-    }
-
     static decreasePresence(actorId) {
         const eventData = {
             event_id : `SOCKETEVENT.decreasePresence`,

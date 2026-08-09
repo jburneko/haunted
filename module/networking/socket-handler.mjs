@@ -1,14 +1,10 @@
 import { HauntedActor } from "../documents/haunted-actor.mjs";
-import { HauntedToken } from "../placeables/HauntedToken.mjs";
 import { UserUtils } from "../utlis/user-utils.mjs";
 import { HauntedConflict } from "../documents/haunted-conflict.mjs";
 
 export class SocketHandler {
   static processEvent(data) {
     switch (data.event_id) {
-      case `SOCKETEVENT.refreshToken`:
-        SocketHandler.refreshToken(data.data);
-        break;
       case `SOCKETEVENT.decreasePresence`:
         SocketHandler.decreasePresence(data.data);
         break;
@@ -19,10 +15,6 @@ export class SocketHandler {
         SocketHandler.addConflictRoll(data.data);
         break;
     }
-  }
-
-  static refreshToken(actorId) {
-    HauntedToken.redrawToken(actorId);
   }
 
   static decreasePresence(actorId) {
