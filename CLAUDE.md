@@ -85,7 +85,11 @@ Consequences: a new field that should appear on the token goes in `HauntedToken.
 
 ### 3. Single scene ("The Social Diagram")
 
-The system ships one Scene compendium. On `ready`, `SceneLoader` imports it if absent, activates it, and stashes it in the `SocialDiagram._instance` singleton. Code that needs "the scene" reads `SocialDiagram.instance` rather than `canvas.scene`.
+The system plays on one scene, built in code from `SocialDiagram.SCENE_DATA` ([module/documents/haunted-diagram.mjs](module/documents/haunted-diagram.mjs)) rather than shipped as a compendium. On `ready`, `SceneLoader.loadScene()` creates it if the world has none and activates it — active GM only, since `Scene#activate` throws for other users.
+
+Code that needs "the scene" reads `SocialDiagram.instance`, which is a **live lookup** by the `haunted.socialDiagram` flag, not a cached singleton. That matters: clients that were already loaded when the GM created the scene still resolve it. Deleting the scene is recoverable — the next `ready` rebuilds it.
+
+`SCENE_DATA` deliberately uses the pre-v14 `background` / `backgroundColor` shape. `Scene#_preCreate` converts those into the v14 default `Level` document, so one definition covers the whole supported core range instead of only the newest.
 
 ### 4. Conflicts are Foundry Combats
 

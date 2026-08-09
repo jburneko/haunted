@@ -95,8 +95,8 @@ Hooks.once("initializeCombatConfiguration", (config) => {
   config.turnMarker.enabled = false;
 });
 
-Hooks.once("ready", () => {
-  SceneLoader.loadScene();
+Hooks.once("ready", async () => {
+  await SceneLoader.loadScene();
 
   game.settings.set("core", "tokenAutoRotate", false);
   /*foundry.applications.api.DialogV2.prompt({

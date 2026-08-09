@@ -41,14 +41,6 @@
     "styles/chat-messages.css",
     "styles/haunted.css"
   ],
-  "packs": [
-    {
-      "name": "scenes",
-      "label": "The Social Diagram",
-      "path": "packs/scenes.db",
-      "type": "Scene"
-    }
-  ],
   "languages": [
     {
       "lang": "en",

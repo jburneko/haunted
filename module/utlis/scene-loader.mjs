@@ -1,23 +1,27 @@
 import { DebugUtils } from "./debug-utils.mjs";
+import { UserUtils } from "./user-utils.mjs";
 import { SocialDiagram } from "../documents/haunted-diagram.mjs";
 
 export class SceneLoader {
+  /**
+   * Ensure the world has a Social Diagram and that it is the active scene.
+   * Runs on the active GM only: Scene#activate refuses to run for anyone else,
+   * and only one client should be creating the scene.
+   */
   static async loadScene() {
-    let diagram_scene = SocialDiagram.instance;
+    if (!UserUtils.isActiveGM) return;
 
-    if (diagram_scene === undefined) {
-      const pack = game.packs.get("haunted.scenes");
-      for (const scene of pack.index) {
-        let result = game.scenes.find(
-          (game_scene) => game_scene.id === scene._id,
-        );
+    let scene = SocialDiagram.instance;
 
-        if (result === undefined)
-          result = await game.scenes.importFromCompendium(pack, scene._id);
-
-        SocialDiagram.SetInstance(result);
-        result.activate();
-      }
+    // Worlds that imported the old compendium keep the scene they already have.
+    if (!scene) {
+      const legacy = SocialDiagram.legacyInstance;
+      if (legacy) scene = await SocialDiagram.adopt(legacy);
     }
+
+    if (!scene) scene = await SocialDiagram.createScene();
+    if (!scene) return;
+
+    if (!scene.active) await scene.activate();
   }
 }
