@@ -89,7 +89,9 @@ The system plays on one scene, built in code from `SocialDiagram.SCENE_DATA` ([m
 
 Code that needs "the scene" reads `SocialDiagram.instance`, which is a **live lookup** by the `haunted.socialDiagram` flag, not a cached singleton. That matters: clients that were already loaded when the GM created the scene still resolve it. Deleting the scene is recoverable — the next `ready` rebuilds it.
 
-`SCENE_DATA` deliberately uses the pre-v14 `background` / `backgroundColor` shape. `Scene#_preCreate` converts those into the v14 default `Level` document, so one definition covers the whole supported core range instead of only the newest.
+**The background moved in v14.** It now lives on an embedded `Level` document, not the Scene, so `SCENE_DATA` is a getter that branches on `"levels" in Scene.schema.fields` and writes to whichever location the running core has. The level must use `Scene.metadata.defaultLevelId` as its `_id`, because `TokenDocument#level` defaults to that id.
+
+Do not trust the shim in `Scene#_preCreate` that appears to convert the old `background` / `backgroundColor` keys: creation data is passed through `cleanData` first ([foundry.mjs:80787](file:///C:/Program%20Files/Foundry%20Virtual%20Tabletop/resources/app/public/scripts/foundry.mjs)), which drops fields the current schema lacks, so the legacy keys never survive to be converted. That shim only serves documents arriving from the database. This is a general trap for any Scene field that has moved between versions — verify against `Scene.schema.fields`, not against what `_preCreate` looks like it accepts.
 
 ### 4. Conflicts are Foundry Combats
 

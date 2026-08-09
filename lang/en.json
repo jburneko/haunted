@@ -32,6 +32,9 @@
       "InfluenceRoll": "Influence Roll",
       "ConflictOutcome": "Conflict Outcome"
     },
+    "Scene": {
+      "GroundLevel": "Ground"
+    },
     "Disposition": {
       "Unknown": "Unknown",
       "Adversary": "Adversary",
