@@ -69,7 +69,8 @@ export class ConflictSelectionDialog extends HandlebarsApplicationMixin(
 
     DebugUtils.log_data("EXPANDED DATA", actorList);
 
-    this.conflict.addActorsToConflict(actorList);
-    this.conflict.startCombat();
+    // startCombat must not run until the combatants exist.
+    await this.conflict.addActorsToConflict(actorList);
+    await this.conflict.startCombat();
   }
 }

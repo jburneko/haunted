@@ -17,7 +17,7 @@ import { HauntedUI } from "./ui/conflict-ui.mjs";
 import { DebugUtils } from "./utlis/debug-utils.mjs";
 
 Hooks.once("init", () => {
-  CONFIG.debug.hooks = true;
+  CONFIG.debug.hooks = DebugUtils.enabled;
 
   CONFIG.Token.rulerClass = null;
 

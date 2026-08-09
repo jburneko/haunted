@@ -53,6 +53,31 @@ export class HauntedToken extends foundry.canvas.placeables.Token {
     },
   };
 
+  static #cardLabels = null;
+
+  /**
+   * The card's fixed labels, localized once. Localization cannot change after
+   * i18nInit, and these were previously re-resolved on every single redraw.
+   */
+  static get cardLabels() {
+    if (!HauntedToken.#cardLabels) {
+      HauntedToken.#cardLabels = {
+        name: game.i18n.localize("HAUNTED.Character.Name"),
+        fields: HauntedToken.CARD_PROPERTIES.map((property) => ({
+          field: property.field,
+          label: game.i18n.localize(property.label),
+        })),
+      };
+    }
+    return HauntedToken.#cardLabels;
+  }
+
+  /** What the card last rendered, so an update that changes nothing does no work. */
+  #cardKey = null;
+
+  /** Reused across redraws; only the token's size affects it. */
+  #cardStyle = null;
+
   /**
    * Place a token for an actor on the social diagram, if one is not there already.
    * Only the source of truth may write to the scene.
@@ -85,6 +110,9 @@ export class HauntedToken extends foundry.canvas.placeables.Token {
   async _draw(options) {
     await super._draw(options);
     this.card ||= this.addChild(new PIXI.Container());
+    // A fresh draw may have discarded the text objects, so nothing cached about
+    // the previous card can be trusted to still be on screen.
+    this.#cardKey = null;
     this.renderFlags.set({ refreshCard: true });
   }
 
@@ -97,25 +125,48 @@ export class HauntedToken extends foundry.canvas.placeables.Token {
   _refreshCard() {
     if (!this.card) return;
 
-    for (const child of this.card.removeChildren()) child.destroy();
-
+    const lines = this._getCardLines();
     const { width } = this.document.getSize();
+
+    // updateActor fires for notes, ownership and prototype-token edits too, none
+    // of which reach the card. Bail before touching PIXI when nothing changed.
+    const key = [width, ...lines].join("\n");
+    if (key === this.#cardKey) return;
+    this.#cardKey = key;
+
     const scale = width / HauntedToken.CARD_WIDTH;
     const margin = HauntedToken.CARD_MARGIN * scale;
+    const wordWrapWidth = width - margin * 2;
 
-    const style = new PIXI.TextStyle({
-      fontFamily: HauntedToken.CARD_FONT,
-      fontSize: HauntedToken.CARD_FONT_SIZE * scale,
-      fill: HauntedToken.CARD_COLOR,
-      wordWrap: true,
-      wordWrapWidth: width - margin * 2,
-    });
+    if (this.#cardStyle?.wordWrapWidth !== wordWrapWidth) {
+      this.#cardStyle = new PIXI.TextStyle({
+        fontFamily: HauntedToken.CARD_FONT,
+        fontSize: HauntedToken.CARD_FONT_SIZE * scale,
+        fill: HauntedToken.CARD_COLOR,
+        wordWrap: true,
+        wordWrapWidth: wordWrapWidth,
+      });
+    }
+
+    // Reuse the text objects rather than destroying and rebuilding them: each
+    // PreciseText owns a canvas and a GPU texture, and assigning `.text`
+    // repaints in place where a rebuild churns both.
+    const children = this.card.children;
+    while (children.length > lines.length) {
+      this.card.removeChildAt(children.length - 1).destroy();
+    }
+    while (children.length < lines.length) {
+      this.card.addChild(new PreciseText("", this.#cardStyle));
+    }
 
     let y = margin;
-    for (const line of this._getCardLines()) {
-      const text = new PreciseText(line, style);
+    for (let i = 0; i < lines.length; i++) {
+      const text = children[i];
+      // Both setters are no-ops when the value is unchanged; assigning the style
+      // unconditionally would dirty every line whenever one of them moved.
+      if (text.style !== this.#cardStyle) text.style = this.#cardStyle;
+      text.text = lines[i];
       text.position.set(margin, y);
-      this.card.addChild(text);
       y += text.height + HauntedToken.CARD_LEADING * scale;
     }
   }
@@ -125,19 +176,18 @@ export class HauntedToken extends foundry.canvas.placeables.Token {
     const actor = this.actor;
     if (!actor) return [];
 
-    const lines = [
-      `${game.i18n.localize("HAUNTED.Character.Name")}: ${actor.name}`,
-    ];
+    const { name, fields } = HauntedToken.cardLabels;
+    const lines = [`${name}: ${actor.name}`];
 
-    for (const property of HauntedToken.CARD_PROPERTIES) {
-      let value = actor.system[property.field];
+    for (const { field, label } of fields) {
+      let value = actor.system[field];
       if (value === undefined) continue;
 
-      if (property.field === "disposition")
+      if (field === "disposition")
         value = HauntedActor.DISPOSITION.getLocalString(value);
-      if (property.field === "presence") value = `${value.value} / ${value.max}`;
+      if (field === "presence") value = `${value.value} / ${value.max}`;
 
-      lines.push(`${game.i18n.localize(property.label)}: ${value}`);
+      lines.push(`${label}: ${value}`);
     }
 
     return lines;

@@ -16,12 +16,12 @@ export class HauntedConflict extends Combat {
 
     await conflict.setFlag("haunted", "conflictData", { [actorId]: dice });
 
-    const character = conflict.combatants.contents.filter(
+    const character = conflict.combatants.find(
       (entry) => entry.actorId === actorId,
-    )[0];
-    character.update({ hidden: false });
+    );
+    if (character) await character.update({ hidden: false });
 
-    conflict.processRolls();
+    await conflict.processRolls();
   }
 
   get ghostHelped() {
@@ -32,6 +32,11 @@ export class HauntedConflict extends Combat {
 
   set ghostHelped(flag) {
     this.setFlag("haunted", "ghostHelped", flag);
+  }
+
+  /** The awaitable form of the `ghostHelped` setter, for callers that must not race it. */
+  async setGhostHelped(flag) {
+    await this.setFlag("haunted", "ghostHelped", flag);
   }
 
   get conflictData() {
@@ -75,14 +80,23 @@ export class HauntedConflict extends Combat {
     }
   }
 
-  addActorsToConflict(actorList) {
+  async addActorsToConflict(actorList) {
     const scene = this.scene;
-    for (const id of actorList) { 
+    const combatants = [];
+
+    for (const id of actorList) {
       const token = scene.tokens.find((token) => token.actorId === id);
-      this.createEmbeddedDocuments("Combatant", [
-        { sceneId: scene.id, actorId: token.actorId, tokenId: token.id },
-      ]);
+      if (!token) continue;
+      combatants.push({
+        sceneId: scene.id,
+        actorId: token.actorId,
+        tokenId: token.id,
+      });
     }
+
+    // A single create: one round-trip, and one combat tracker re-render.
+    if (combatants.length)
+      await this.createEmbeddedDocuments("Combatant", combatants);
   }
 
   async addRoll(actor, dice) {
@@ -155,34 +169,36 @@ export class HauntedConflict extends Combat {
     return outcomeState;
   }
 
-  applyVictories(outcome) {
+  async applyVictories(outcome) {
     const victories = outcome[0].victories;
     const outcomeState = this.getOutcomeState(outcome);
     if (outcomeState.didGhostRoll) {
       if (outcomeState.didMurdererWin)
-        outcomeState.ghostActor.adjustPresence(-victories, false);
+        await outcomeState.ghostActor.adjustPresence(-victories, false);
       if (outcomeState.didGhostWin)
-        outcomeState.ghostActor.adjustPresence(victories, false);
+        await outcomeState.ghostActor.adjustPresence(victories, false);
     } else {
       const winner = game.actors.get(outcome[0].actorId);
-      winner.increaseEffort(victories);
+      await winner.increaseEffort(victories);
     }
 
     if (!this.ghostHelped && !outcomeState.didGhostRoll) {
       const ghost = HauntedActor.getCharacterType(
         HauntedActor.CHARACTER_TYPE.GHOST,
       )[0];
-      ghost.adjustPresence(1, false);
+      if (ghost) await ghost.adjustPresence(1, false);
     }
   }
 
-  processRolls() {
-    if (this.allIn) {
-      const outcome = this.determineOutcome();
-      this.applyVictories(outcome);
-      this.reportConflictOutcome(outcome);
-      this.forceConflictEnd();
-    }
+  async processRolls() {
+    if (!this.allIn) return;
+
+    const outcome = this.determineOutcome();
+    // Ordered: the presence and effort writes must complete before the combat
+    // deletes itself, or they race the deletion and can be lost.
+    await this.applyVictories(outcome);
+    await this.reportConflictOutcome(outcome);
+    await this.forceConflictEnd();
   }
 
   addPrintInfo(outcome) {
@@ -215,7 +231,7 @@ export class HauntedConflict extends Combat {
   }
 
   forceConflictEnd() {
-    this.delete();
+    return this.delete();
   }
 }
 

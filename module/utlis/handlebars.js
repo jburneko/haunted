@@ -28,11 +28,7 @@ export const configureHandlebars = () => {
   });
 
   Handlebars.registerHelper("local_disposition", function (value) {
-    console.log("LOCALIZE DISPOSITION");
-    console.log(value);
-    const result = HauntedActor.DISPOSITION.getLocalString(value);
-    console.log(result);
-    return result;
+    return HauntedActor.DISPOSITION.getLocalString(value);
   });
 
   Handlebars.registerHelper("local_attribute", function (value) {

@@ -186,26 +186,34 @@ export class HauntedActor extends Actor {
   }
 
   static async _spendHelpDice(helpers) {
+    const updates = [];
+
     for (const helper of helpers) {
       if (helper.count === 0) continue;
 
       const actor = game.actors.get(helper.id);
-      let update = {};
+      if (!actor) continue;
 
-      if (actor.type === HauntedActor.CHARACTER_TYPE.GHOST) {
+      if (actor.isGhost) {
         const conflict = game.combat;
-        if (conflict?.started) conflict.ghostHelped = true;
-        update = {
+        // Awaited, not the `ghostHelped` setter: applyVictories reads this flag
+        // moments later, so it has to have landed before the roll is submitted.
+        if (conflict?.started) await conflict.setGhostHelped(true);
+        updates.push({
+          _id: actor.id,
           "system.presence.value": actor.system.presence.value - helper.count,
-        };
-      } else
-        update = {
+        });
+      } else {
+        updates.push({
+          _id: actor.id,
           "system.effort":
             actor.system.effort - Math.min(actor.system.effort, helper.count),
-        };
-
-      await actor.update(update);
+        });
+      }
     }
+
+    // One round-trip and one re-render pass, rather than one per helper.
+    if (updates.length) await Actor.updateDocuments(updates);
   }
 
   get isGhost() {
@@ -259,8 +267,8 @@ export class HauntedActor extends Actor {
 
     const dice = DiceFormater.sortDice(roll.terms[0].results);
 
-    if (this.inConflict) game.combat.addRoll(this, dice);
-    else this.reportAttributeRoll(attribute, dice);
+    if (this.inConflict) await game.combat.addRoll(this, dice);
+    else await this.reportAttributeRoll(attribute, dice);
   }
 
   async reportAttributeRoll(attribute, dice) {
@@ -291,7 +299,7 @@ export class HauntedActor extends Actor {
 
   async increaseEffort(addedEffort) {
     const newEffort = this.system.effort + addedEffort;
-    this.update({ "system.effort": newEffort });
+    await this.update({ "system.effort": newEffort });
   }
 
   async spendHelpDice(helpers) {
@@ -345,7 +353,7 @@ export class HauntedActor extends Actor {
         "system.presence.max": max + amount,
       };
 
-    this.update(adjustments);
+    await this.update(adjustments);
   }
 
   async increaseMurdererInfluence() {
