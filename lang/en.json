@@ -33,8 +33,7 @@
       "ConflictOutcome": "Conflict Outcome"
     },
     "UI": {
-      "ConflictTab": "Conflict",
-      "RollConflict": "Roll"
+      "ConflictTab": "Conflict"
     },
     "Scene": {
       "GroundLevel": "Ground"
@@ -46,6 +45,20 @@
       "Uncertain": "Uncertain",
       "Friendly": "Friendly",
       "Advocate": "Advocate"
+    }
+  },
+  "COMBAT": {
+    "Create": "Create Conflict",
+    "None": "No Conflict",
+    "InitiativeRoll": "Roll"
+  },
+  "TYPES": {
+    "Actor": {
+      "murderer": "Murderer",
+      "ghost": "Ghost",
+      "support-murderer": "Murderer's Support",
+      "support-victim": "Victim's Support",
+      "support-both": "Shared Support"
     }
   }
 }

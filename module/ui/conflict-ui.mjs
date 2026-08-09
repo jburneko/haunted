@@ -31,16 +31,17 @@ export class HauntedUI {
     }
   }
 
-  static cleanByAttribute(element, className, attributeName, attributeValues=[]){
-    const controlElements = [
-      ...element.getElementsByClassName(className),
-    ];
+  static cleanByAttribute(
+    element,
+    className,
+    attributeName,
+    attributeValues = [],
+  ) {
+    const controlElements = [...element.getElementsByClassName(className)];
     for (const controlElement of controlElements) {
       const action = controlElement.getAttribute(attributeName);
-      if (attributeValues.includes(action))
-        controlElement.remove();
+      if (attributeValues.includes(action)) controlElement.remove();
     }
-
   }
 
   static cleanHeader(element) {
@@ -48,32 +49,26 @@ export class HauntedUI {
     // application's own element -- no need to search the whole sidebar.
     const header = element.getElementsByClassName("combat-tracker-header")[0];
     if (!header) return;
-    HauntedUI.cleanByAttribute(header, "combat-control", "data-action", ["rollAll", "rollNPC"]);
+    HauntedUI.cleanByAttribute(header, "combat-control", "data-action", [
+      "rollAll",
+      "rollNPC",
+    ]);
     header.getElementsByClassName("encounters tabbed")[0]?.remove();
   }
 
   static cleanTracker(element) {
     HauntedUI.cleanHeader(element);
     HauntedUI.cleanByClass(element, "token-effects");
-    HauntedUI.cleanByAttribute(element, "combatant-control", "data-action", ["toggleHidden", "toggleDefeated"]);
+    HauntedUI.cleanByAttribute(element, "combatant-control", "data-action", [
+      "toggleHidden",
+      "toggleDefeated",
+    ]);
 
     const combatantElements = element.getElementsByClassName("combatant");
     for (const combatantElement of combatantElements) {
-      if (combatantElement.classList.contains("active")){
+      if (combatantElement.classList.contains("active")) {
         combatantElement.classList.remove("active");
       }
-    }
-  }
-
-  static replaceInitiativeButton(element) {
-    const label = game.i18n.localize("HAUNTED.UI.RollConflict");
-    const dice_buttons = element.getElementsByClassName(
-      "combatant-control roll",
-    );
-
-    for (const dice_button of dice_buttons) {
-      dice_button.setAttribute("data-tooltip", label);
-      dice_button.setAttribute("aria-label", label);
     }
   }
 
@@ -139,7 +134,6 @@ Hooks.on("renderCombatTracker", (tracker, element, context, options) => {
   const conflictData = conflict?.started ? conflict.conflictData : null;
 
   HauntedUI.cleanTracker(element);
-  HauntedUI.replaceInitiativeButton(element);
   HauntedUI.addResources(element, conflictData);
   if (conflictData) HauntedUI.addDice(element, conflictData);
 });
