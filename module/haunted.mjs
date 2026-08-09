@@ -28,6 +28,12 @@ Hooks.once("init", () => {
   CONFIG.Combat.initiativeIcon.hover = "../systems/haunted/assets/icons/rolling-dices-highlight.svg"
   CONFIG.Combat.sidebarIcon = "fa-solid fa-person-harassing";
 
+  // Without an explicit tooltip the sidebar tab falls back to Combat.metadata
+  // .labelPlural. Setting it here retitles the tab itself rather than patching
+  // the rendered button.
+  foundry.applications.sidebar.Sidebar.TABS.combat.tooltip =
+    "HAUNTED.UI.ConflictTab";
+
   const {Actors, CombatEncounters} = foundry.documents.collections;
 
   CONFIG.Actor.dataModels = {

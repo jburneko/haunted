@@ -32,6 +32,10 @@
       "InfluenceRoll": "Influence Roll",
       "ConflictOutcome": "Conflict Outcome"
     },
+    "UI": {
+      "ConflictTab": "Conflict",
+      "RollConflict": "Roll"
+    },
     "Scene": {
       "GroundLevel": "Ground"
     },

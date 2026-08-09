@@ -408,6 +408,10 @@ Hooks.on("preUpdateActor", (document, changes, options, userID) => {});
 // Every client holds the actor data, so each redraws its own copy of the card.
 Hooks.on("updateActor", (actor, changes, options, userID) => {
   HauntedToken.refreshCard(actor);
+  // The tracker prints influence/effort and presence, but core only re-renders
+  // it for combat updates -- effort spent on help dice would otherwise leave
+  // stale numbers on screen until the next roll.
+  if (actor.inCombat) game.combat.debounceSetup();
 });
 
 Hooks.on("deleteActor", (actor, options, userID) => {

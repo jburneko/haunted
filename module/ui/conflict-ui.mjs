@@ -1,20 +1,27 @@
 import { DiceFormater } from "../utlis/dice-formater.mjs";
-import { HauntedActor } from "../documents/haunted-actor.mjs";
 import { UserUtils } from "../utlis/user-utils.mjs";
-import { DebugUtils } from "../utlis/debug-utils.mjs";
 
 export class HauntedUI {
-  static getActorFromCombatantElement(combatantElement) {
-    const combatantId = combatantElement.getAttribute("data-combatant-id");
-    const combatant = game.combat.combatants.get(combatantId);
-    const actorId = combatant.actorId;
-    const actor = game.actors.get(actorId);
-    return actor;
+  /**
+   * The conflict the tracker is currently displaying, which is not necessarily
+   * `game.combat`. The popout's `viewed` defers to the docked tracker, so this
+   * resolves the same either way.
+   */
+  static get viewedConflict() {
+    return ui.combat?.viewed ?? null;
   }
+
+  static getActorFromCombatantElement(combatantElement) {
+    const combatantId = combatantElement.dataset.combatantId;
+    return HauntedUI.viewedConflict?.combatants.get(combatantId)?.actor ?? null;
+  }
+
   static getActorFromUI(token_name) {
-    const combatantElement = token_name.parentElement;
-    const actor = HauntedUI.getActorFromCombatantElement(combatantElement);
-    return actor;
+    // Core locates rows the same way, so this survives changes to how deeply
+    // the name is nested inside the combatant row.
+    const combatantElement = token_name.closest("[data-combatant-id]");
+    if (!combatantElement) return null;
+    return HauntedUI.getActorFromCombatantElement(combatantElement);
   }
 
   static cleanByClass(element, className) {
@@ -37,11 +44,12 @@ export class HauntedUI {
   }
 
   static cleanHeader(element) {
-    const parentElement = element.parentElement;
-    const header = parentElement.getElementsByClassName("combat-tracker-header")[0];
+    // The header is a PART of the tracker application, so it renders inside the
+    // application's own element -- no need to search the whole sidebar.
+    const header = element.getElementsByClassName("combat-tracker-header")[0];
+    if (!header) return;
     HauntedUI.cleanByAttribute(header, "combat-control", "data-action", ["rollAll", "rollNPC"]);
-    const topBar = header.getElementsByClassName("encounters tabbed");
-    if(topBar.length > 0) topBar[0].remove();
+    header.getElementsByClassName("encounters tabbed")[0]?.remove();
   }
 
   static cleanTracker(element) {
@@ -58,22 +66,29 @@ export class HauntedUI {
   }
 
   static replaceInitiativeButton(element) {
+    const label = game.i18n.localize("HAUNTED.UI.RollConflict");
     const dice_buttons = element.getElementsByClassName(
       "combatant-control roll",
     );
 
     for (const dice_button of dice_buttons) {
-      dice_button.setAttribute("data-tooltip", "Roll");
+      dice_button.setAttribute("data-tooltip", label);
+      dice_button.setAttribute("aria-label", label);
     }
   }
 
-  static addResources(element) {
+  static addResources(element, conflictData) {
     HauntedUI.cleanByClass(element, "token-resource");
 
-    const token_names = element.getElementsByClassName("token-name");
+    const token_names = [...element.getElementsByClassName("token-name")];
 
     for (const token_name of token_names) {
       const actor = HauntedUI.getActorFromUI(token_name);
+      if (!actor) continue;
+
+      // A combatant that has rolled shows its dice in this slot instead.
+      if (Array.isArray(conflictData?.[actor.id])) continue;
+
       const div = document.createElement("div");
 
       div.className = "token-resource";
@@ -86,47 +101,29 @@ export class HauntedUI {
     }
   }
 
-  static addDice(element) {
-    const combatants = element.getElementsByClassName("combatant");
+  static addDice(element, conflictData) {
+    const combatants = [...element.getElementsByClassName("combatant")];
     for (const combatant of combatants) {
       const actor = HauntedUI.getActorFromCombatantElement(combatant);
-      const conflictData = game.combat.conflictData;
-      if (conflictData) {
-        let dice = conflictData[actor.id];
-        if (Array.isArray(dice)) {
-          dice = DiceFormater.highlightVictories(dice, 0);
-          dice = DiceFormater.diceToString(dice);
+      if (!actor) continue;
 
-          const nameElement = combatant.getElementsByClassName("name")[0];
-          const span = document.createElement("span");
-          span.className = "haunted";
-          span.innerHTML = `<div class="rolled-dice conflict-dice">${dice}</div>`;
-          nameElement.after(span);
+      const dice = conflictData[actor.id];
+      if (!Array.isArray(dice)) continue;
 
-          /*const token_img = combatant.getElementsByClassName("token-image")[0];
-          $(token_img).css("width", "68px");
-          $(token_img).css("height", "68px");*/
+      const nameElement = combatant.getElementsByClassName("name")[0];
+      if (!nameElement) continue;
 
-          const token_initiative =
-            combatant.getElementsByClassName("token-initiative")[0];
-          token_initiative.remove();
+      const span = document.createElement("span");
+      span.className = "haunted";
+      span.innerHTML = `<div class="rolled-dice conflict-dice">${DiceFormater.diceToString(
+        DiceFormater.highlightVictories(dice, 0),
+      )}</div>`;
+      nameElement.after(span);
 
-          const token_resource =
-            combatant.getElementsByClassName("token-resource")[0];
-          token_resource.remove();
-        }
-      }
+      combatant.getElementsByClassName("token-initiative")[0]?.remove();
     }
   }
 }
-
-Hooks.on("combatStart", (combat, options) => {
- /* if (UserUtils.isSourceOfTruth()) {
-    for (const entry of combat.combatants.contents) {
-      entry.update({ hidden: true });
-    }
-  }*/
-});
 
 Hooks.on("createCombatant", (character, options, uuid) => {
   if (UserUtils.isSourceOfTruth()) {
@@ -136,13 +133,13 @@ Hooks.on("createCombatant", (character, options, uuid) => {
 });
 
 Hooks.on("renderCombatTracker", (tracker, element, context, options) => {
+  const conflict = tracker.viewed;
+  // Dice take over the resource slot, so both passes work from one read of the
+  // roll data rather than one of them undoing the other.
+  const conflictData = conflict?.started ? conflict.conflictData : null;
+
   HauntedUI.cleanTracker(element);
   HauntedUI.replaceInitiativeButton(element);
-  HauntedUI.addResources(element);
-  if (game.combat?.started) HauntedUI.addDice(element);
-});
-
-Hooks.on("renderSidebar", (sidebar, element, context, options) => {
-  const button = element.getElementsByClassName(CONFIG.Combat.sidebarIcon)[0];
-  button.setAttribute("aria-label", "Conflict");
+  HauntedUI.addResources(element, conflictData);
+  if (conflictData) HauntedUI.addDice(element, conflictData);
 });
